@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trinh tim kiem hinh anh</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <h1>Trinh tim kiem hinh anh</h1>
+    <form id="search-form" autocomplete="off">
+      <div class="search-bar">
+        <input
+          type="text"
+          id="search-input"
+          name="query"
+          placeholder="Nhap tu khoa hinh anh..."
+          required
+        />
+        <button type="submit">Tim kiem</button>
+      </div>
+      <div class="options-grid">
+        <label class="field">
+          <span>Chieu rong (px)</span>
+          <input type="number" id="width-input" min="1" placeholder="giu nguyen">
+        </label>
+        <label class="field">
+          <span>Chieu cao (px)</span>
+          <input type="number" id="height-input" min="1" placeholder="giu nguyen">
+        </label>
+        <label class="field">
+          <span>Dinh dang tai xuong</span>
+          <select id="format-select">
+            <option value="original">Giu nguyen (goc)</option>
+            <option value="image/jpeg">JPEG</option>
+            <option value="image/png">PNG</option>
+            <option value="image/webp">WebP</option>
+          </select>
+        </label>
+        <label class="field field-wide">
+          <span>Text chen len anh (dong thoi dung de dat ten file)</span>
+          <input type="text" id="overlay-input" placeholder="Nhap noi dung text...">
+        </label>
+      </div>
+      <p class="hint">Bo trong cac truong se giu nguyen kich thuoc va dinh dang goc. Neu nhap text hoac resize, anh se duoc render lai theo tuy chon.</p>
+    </form>
+    <p id="message" class="message"></p>
+    <section id="results" class="grid" aria-live="polite"></section>
+  </main>
+  <script src="script.js" defer></script>
+</body>
+</html>
