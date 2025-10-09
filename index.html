@@ -81,21 +81,33 @@
         </label>
 
         <div class="controls">
-          <button type="submit" class="primary">Bắt đầu tạo phần mở đầu</button>
-          <button type="button" id="continue-btn" class="accent" disabled>Tiếp tục phần tiếp theo</button>
-          <button type="button" id="finish-btn" class="accent" disabled>Hoàn thành bài viết</button>
+          <button type="submit" class="primary">Tạo bài viết hoàn chỉnh</button>
           <button type="button" id="reset-btn" class="ghost">Đặt lại</button>
         </div>
       </form>
       <p id="status" class="status" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="conversation" aria-live="polite">
-      <div class="conversation-header">
-        <h2>Lịch sử tương tác</h2>
-        <button type="button" id="copy-all" class="ghost" disabled>Sao chép toàn bộ</button>
+    <section class="results" aria-live="polite">
+      <div class="results-header">
+        <h2>Kết quả bài viết</h2>
+        <button type="button" id="copy-article" class="ghost" disabled>Sao chép bài viết</button>
       </div>
-      <div id="transcript" class="transcript" aria-label="Đoạn hội thoại"></div>
+      <article id="article-output" class="article-output" aria-label="Bài viết đã tạo"></article>
+
+      <form id="revision-form" class="revision" autocomplete="off">
+        <label class="field" for="revision-notes">
+          <span>Bạn cần chỉnh sửa lại phần nào?</span>
+          <textarea
+            id="revision-notes"
+            name="revisionNotes"
+            rows="4"
+            placeholder="Mô tả rõ phần cần chỉnh sửa để copywriter cập nhật"
+            disabled
+          ></textarea>
+        </label>
+        <button type="submit" id="revision-btn" class="accent" disabled>Gửi yêu cầu chỉnh sửa</button>
+      </form>
     </section>
   </main>
 
