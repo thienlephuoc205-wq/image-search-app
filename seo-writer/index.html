@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SEO Article Writer MVP</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>SEO Article Writer</h1>
+    <div class="realtime-metrics" id="realtimeMetrics">
+      <div><span>Tổng từ</span><strong id="metricWords">0</strong></div>
+      <div><span>H2/H3</span><strong id="metricHeadings">0 / 0</strong></div>
+      <div><span>Keyword coverage</span><strong id="metricKeywords">0%</strong></div>
+      <div><span>Readability</span><strong id="metricReadability">-</strong></div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel panel-config">
+      <h2>Cấu hình đầu vào</h2>
+      <form id="configForm">
+        <label>Keyword chính
+          <textarea id="keywords" required placeholder="du lịch Đà Nẵng\ndu lịch Đà Lạt"></textarea>
+        </label>
+        <label>Ngôn ngữ
+          <select id="language">
+            <option value="vi" selected>Tiếng Việt</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label>Giọng điệu
+          <select id="persona">
+            <option value="neutral">Trung lập</option>
+            <option value="friendly">Thân thiện</option>
+            <option value="expert">Chuyên gia</option>
+            <option value="persuasive">Thuyết phục</option>
+          </select>
+        </label>
+        <label>Outline (tùy chọn)
+          <textarea id="outlineInput" placeholder="1. Giới thiệu\n1.1 ..."></textarea>
+        </label>
+        <label>Độ dài mục tiêu
+          <select id="targetLength">
+            <option value="800">800 từ</option>
+            <option value="1200">1200 từ</option>
+            <option value="1800">1800 từ</option>
+            <option value="2500">2500 từ</option>
+          </select>
+        </label>
+
+        <fieldset>
+          <legend>Tùy chọn bổ sung</legend>
+          <label><input type="checkbox" id="includeFaq" /> Include FAQ</label>
+          <label><input type="checkbox" id="generateSchema" /> Sinh Schema</label>
+          <label><input type="checkbox" id="insertInternalLinks" /> Chèn internal links</label>
+        </fieldset>
+
+        <label>Brand terms (bắt buộc)
+          <textarea id="brandTerms" required placeholder="Shu Travel, Shu Premium"></textarea>
+        </label>
+        <label>CTA mẫu
+          <textarea id="ctaSamples" placeholder="Liên hệ ngay để đặt tour"></textarea>
+        </label>
+        <label>URL nội bộ (mỗi dòng một URL)
+          <textarea id="internalUrls" placeholder="https://example.com/tour-1"></textarea>
+        </label>
+
+        <fieldset>
+          <legend>Cấu hình LLM</legend>
+          <label>Chế độ
+            <select id="clientMode">
+              <option value="frontend">Frontend mode (direct)</option>
+              <option value="proxy">Proxy mode</option>
+            </select>
+          </label>
+          <label>Model name
+            <input type="text" id="modelName" value="gpt-4.1" />
+          </label>
+          <label>Base URL
+            <input type="text" id="baseUrl" value="https://gpt1.shupremium.com/v1" />
+          </label>
+          <label id="apiKeyLabel">API Key
+            <input type="password" id="apiKey" placeholder="sk-..." autocomplete="off" />
+          </label>
+          <p class="hint" id="apiKeyHint">API key chỉ lưu trữ local sau khi bạn đồng ý.</p>
+          <div class="remember-key">
+            <label><input type="checkbox" id="rememberKey" /> Lưu API key trong trình duyệt</label>
+          </div>
+        </fieldset>
+
+        <div class="button-group">
+          <button type="button" id="btnOutline">Tạo outline</button>
+          <button type="button" id="btnWriteSections">Viết phần 1–2</button>
+          <button type="button" id="btnContinue">Tiếp tục phần kế</button>
+          <button type="button" id="btnAudit">Audit on-page</button>
+          <button type="button" id="btnInternalLinks">Gợi ý internal links</button>
+          <button type="button" id="btnMetaSchema">Sinh meta & schema</button>
+          <button type="button" id="btnExport">Xuất nội dung</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel panel-editor">
+      <h2>Soạn thảo</h2>
+      <div class="outline-block">
+        <header>
+          <h3>Outline</h3>
+          <button type="button" id="btnRegenerateOutline" class="ghost">Regenerate</button>
+        </header>
+        <pre id="outlineDisplay" class="content-block">Chưa có outline.</pre>
+      </div>
+
+      <div id="contentBlocks" class="content-blocks"></div>
+    </section>
+
+    <section class="panel panel-audit">
+      <h2>Audit</h2>
+      <div id="auditResult" class="audit-result">Chưa có dữ liệu audit.</div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <dialog id="modalMetaSchema" class="modal">
+    <form method="dialog">
+      <header>
+        <h3>Meta & Schema</h3>
+        <button value="cancel" class="ghost">Đóng</button>
+      </header>
+      <div id="metaSchemaContent" class="modal-content"></div>
+    </form>
+  </dialog>
+
+  <dialog id="modalInternalLinks" class="modal">
+    <form method="dialog">
+      <header>
+        <h3>Internal Links</h3>
+        <button value="cancel" class="ghost">Đóng</button>
+      </header>
+      <div id="internalLinkContent" class="modal-content"></div>
+    </form>
+  </dialog>
+
+  <dialog id="modalExport" class="modal">
+    <form method="dialog">
+      <header>
+        <h3>Xuất nội dung</h3>
+        <button value="cancel" class="ghost">Đóng</button>
+      </header>
+      <div class="modal-content">
+        <p>Chọn định dạng muốn tải xuống.</p>
+        <div class="button-group">
+          <button type="button" id="btnDownloadMarkdown">Tải Markdown</button>
+          <button type="button" id="btnDownloadHtml">Tải HTML</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="llmClient.js"></script>
+  <script src="utils/audit_rules.js"></script>
+  <script src="utils/markdown.js"></script>
+  <script src="utils/export.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

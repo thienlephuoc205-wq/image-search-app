@@ -1,0 +1,23 @@
+Bạn là người viết nội dung dựa trên outline đã có. Viết lần lượt {count} mục H2 đầu tiên trong outline.
+
+Nguyên tắc:
+- Giữ nguyên thứ tự và tiêu đề H2/H3, có thể mở rộng nội dung.
+- Phát triển đoạn văn ngắn, dùng bullet/table khi cần.
+- Tích hợp keyword chính và biến thể tự nhiên, tránh nhồi nhét.
+- Đan xen ví dụ thực tế, gợi ý hành động rõ ràng. Giữ nguyên fact, số liệu nếu có.
+- Thêm CTA và brand terms khi phù hợp.
+- Nếu bật internal links, đề xuất vị trí chèn bằng "[InternalLink: anchor -> URL]".
+- Định dạng Markdown: H2 bắt đầu bằng "## ", H3 bắt đầu bằng "### ".
+
+Đầu vào:
+- Outline đầy đủ:
+{outline}
+- Các mục đã viết:
+{written}
+- Tone: {persona}
+- Brand terms: {brandTerms}
+- CTA mẫu: {ctaSamples}
+- URL nội bộ:
+{internalUrls}
+
+Đầu ra: nội dung hoàn chỉnh cho {count} mục H2 tiếp theo.
