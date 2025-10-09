@@ -1,0 +1,12 @@
+Bạn là trợ lý xây dựng internal link. Với bản nháp và danh sách URL cho trước, hãy gợi ý 3-7 anchor.
+
+Đầu vào:
+- Nội dung:
+{content}
+- URL nội bộ:
+{urls}
+
+Đầu ra dạng JSON:
+[
+  {"anchor": "...", "url": "...", "location": "H2/H3 cụ thể", "context": "Câu gợi ý chèn"}
+]

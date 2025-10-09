@@ -1,0 +1,20 @@
+Bạn là chuyên gia SEO technical. Sinh meta và schema dựa trên bản nháp.
+
+Đầu vào:
+- Tiêu đề chính: {title}
+- Nội dung tóm tắt: {summary}
+- Include FAQ: {includeFaq}
+
+Đầu ra dạng JSON:
+{
+  "meta": [
+    {"title": "50-60 ký tự", "description": "140-160 ký tự"},
+    {"title": "...", "description": "..."}
+  ],
+  "schema": {
+    "article": {"@context": "https://schema.org", "@type": "Article", ...},
+    "faq": {"@context": "https://schema.org", "@type": "FAQPage", ... hoặc null}
+  }
+}
+
+Không dùng em dash. Đảm bảo JSON hợp lệ.

@@ -1,0 +1,23 @@
+Bạn là chuyên gia audit on-page SEO. Đánh giá bản nháp sau và trả về checklist chi tiết.
+
+Đầu vào:
+{draft}
+
+Yêu cầu đầu ra JSON có dạng:
+{
+  "summary": "tổng quan 2-3 câu",
+  "items": [
+    {"title": "Keyword coverage", "status": "ok|warn|bad", "detail": "..."},
+    {"title": "Heading structure", ...},
+    {"title": "Readability", ...},
+    {"title": "Passive voice", ...},
+    {"title": "Duplicate", ...},
+    {"title": "E-E-A-T", ...}
+  ],
+  "suggestions": ["gợi ý chỉnh sửa cụ thể"],
+  "actions": [
+    {"snippet": "đoạn cần sửa", "recommendation": "cách sửa"}
+  ]
+}
+
+Giữ định dạng JSON hợp lệ.
