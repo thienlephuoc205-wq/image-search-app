@@ -1,53 +1,105 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trinh tim kiem hinh anh</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trình tạo content SEO Hội An</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main class="app">
-    <h1>Trinh tim kiem hinh anh</h1>
-    <form id="search-form" autocomplete="off">
-      <div class="search-bar">
-        <input
-          type="text"
-          id="search-input"
-          name="query"
-          placeholder="Nhap tu khoa hinh anh..."
-          required
-        />
-        <button type="submit">Tim kiem</button>
+  <main class="app" role="main">
+    <header class="hero">
+      <h1>Trình tạo content SEO Hội An</h1>
+      <p class="lead">
+        Nhập keyword, ngôn ngữ và outline để tạo nội dung theo chuẩn copywriter du lịch Hội An.
+        Công cụ sử dụng API ChatGPT qua base-url <code>https://gpt1.shupremium.com/v1</code>.
+      </p>
+    </header>
+
+    <section class="panel">
+      <form id="article-form" autocomplete="off">
+        <div class="form-grid">
+          <label class="field" for="api-key">
+            <span>API Key</span>
+            <input
+              type="password"
+              id="api-key"
+              name="apiKey"
+              placeholder="Nhập API key của bạn"
+              value="sk-RtHBLb6NxJrNtq0054pg0W2WLPwzxui2AkDcI72fUt4eX4rt"
+              required
+            />
+            <small>Lưu ý: Khóa sẽ chỉ dùng tại trình duyệt của bạn, không được lưu lại.</small>
+          </label>
+
+          <label class="field" for="keyword">
+            <span>Keyword chính</span>
+            <input type="text" id="keyword" name="keyword" placeholder="Ví dụ: vé ký ức Hội An" required />
+          </label>
+
+          <label class="field" for="language">
+            <span>Ngôn ngữ nội dung</span>
+            <input type="text" id="language" name="language" placeholder="Ví dụ: Vietnamese" required />
+          </label>
+
+          <label class="field" for="model">
+            <span>Mô hình</span>
+            <select id="model" name="model">
+              <option value="gpt-4o-mini" selected>gpt-4o-mini</option>
+              <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+              <option value="gpt-4o">gpt-4o</option>
+            </select>
+          </label>
+
+          <label class="field" for="temperature">
+            <span>Độ sáng tạo (temperature)</span>
+            <div class="slider">
+              <input type="range" id="temperature" name="temperature" min="0" max="2" step="0.1" value="0.7" />
+              <output id="temperature-value" for="temperature">0.7</output>
+            </div>
+          </label>
+        </div>
+
+        <label class="field" for="outline">
+          <span>Outline chi tiết</span>
+          <textarea
+            id="outline"
+            name="outline"
+            rows="8"
+            placeholder="Dán outline kèm heading theo yêu cầu"
+            required
+          ></textarea>
+        </label>
+
+        <label class="field" for="notes">
+          <span>Ghi chú bổ sung (tuỳ chọn)</span>
+          <textarea
+            id="notes"
+            name="notes"
+            rows="4"
+            placeholder="Thông tin thêm như nguồn tham khảo, phong cách cụ thể..."
+          ></textarea>
+        </label>
+
+        <div class="controls">
+          <button type="submit" class="primary">Bắt đầu tạo phần mở đầu</button>
+          <button type="button" id="continue-btn" class="accent" disabled>Tiếp tục phần tiếp theo</button>
+          <button type="button" id="finish-btn" class="accent" disabled>Hoàn thành bài viết</button>
+          <button type="button" id="reset-btn" class="ghost">Đặt lại</button>
+        </div>
+      </form>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="conversation" aria-live="polite">
+      <div class="conversation-header">
+        <h2>Lịch sử tương tác</h2>
+        <button type="button" id="copy-all" class="ghost" disabled>Sao chép toàn bộ</button>
       </div>
-      <div class="options-grid">
-        <label class="field">
-          <span>Chieu rong (px)</span>
-          <input type="number" id="width-input" min="1" placeholder="giu nguyen">
-        </label>
-        <label class="field">
-          <span>Chieu cao (px)</span>
-          <input type="number" id="height-input" min="1" placeholder="giu nguyen">
-        </label>
-        <label class="field">
-          <span>Dinh dang tai xuong</span>
-          <select id="format-select">
-            <option value="original">Giu nguyen (goc)</option>
-            <option value="image/jpeg">JPEG</option>
-            <option value="image/png">PNG</option>
-            <option value="image/webp">WebP</option>
-          </select>
-        </label>
-        <label class="field field-wide">
-          <span>Text chen len anh (dong thoi dung de dat ten file)</span>
-          <input type="text" id="overlay-input" placeholder="Nhap noi dung text...">
-        </label>
-      </div>
-      <p class="hint">Bo trong cac truong se giu nguyen kich thuoc va dinh dang goc. Neu nhap text hoac resize, anh se duoc render lai theo tuy chon.</p>
-    </form>
-    <p id="message" class="message"></p>
-    <section id="results" class="grid" aria-live="polite"></section>
+      <div id="transcript" class="transcript" aria-label="Đoạn hội thoại"></div>
+    </section>
   </main>
+
   <script src="script.js" defer></script>
 </body>
 </html>

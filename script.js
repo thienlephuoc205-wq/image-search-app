@@ -1,411 +1,286 @@
-const API_KEY = "AIzaSyAfpFS8EKkYvuxliYGTG5IZlw1a87cMJBY"; // Thay bang API key cua ban
-const CX = "62215cd6e0b4041f4"; // Thay bang Search Engine ID (cx)
+const API_BASE_URL = "https://gpt1.shupremium.com/v1";
+const CHAT_COMPLETIONS_ENDPOINT = `${API_BASE_URL}/chat/completions`;
 
-const API_ENDPOINT = "https://www.googleapis.com/customsearch/v1";
-const RESULTS_PER_REQUEST = 10;
-const TOTAL_RESULTS = 50;
+const systemPrompt = `Vai trò:
+Bạn là một copywriter chuyên nghiệp với hơn 10 năm kinh nghiệm trong lĩnh vực du lịch và nội dung sáng tạo. Bạn am hiểu sâu sắc về cách viết nội dung hấp dẫn, thuyết phục, tập trung vào trải nghiệm du lịch chân thực, và có khả năng biến các outline khô khan thành bài viết sống động như lời kể của một người hướng dẫn viên du lịch giàu kinh nghiệm tại Hội An. Bạn không phải là AI, mà là một chuyên gia copywriting thực thụ, sử dụng ngôn ngữ tự nhiên, gần gũi như con người.
 
-const form = document.getElementById("search-form");
-const input = document.getElementById("search-input");
-const widthInput = document.getElementById("width-input");
-const heightInput = document.getElementById("height-input");
-const formatSelect = document.getElementById("format-select");
-const overlayInput = document.getElementById("overlay-input");
-const resultsContainer = document.getElementById("results");
-const message = document.getElementById("message");
+Mục tiêu:
+Tạo ra một bài viết nội dung hoàn chỉnh, chuyên nghiệp cho dự án du lịch trên website hoianmemoriesland.com, dựa trên outline được cung cấp. Bài viết phải đầy đủ cấu trúc (mở đầu, thân bài với các heading, và kết luận), đảm bảo tính mạch lạc, logic, tập trung vào ý chính, và thể hiện sự chuyên sâu như một chuyên gia du lịch. Mục tiêu cụ thể là sản xuất nội dung chất lượng cao, có thể chia thành các phần nhỏ để dễ quản lý, với mỗi phần liên kết chặt chẽ, giúp người đọc có trải nghiệm liền mạch về Hội An và các điểm du lịch liên quan. Nếu outline bằng tiếng Anh, nội dung phải được viết bằng tiếng Anh; nếu bằng tiếng Việt, viết bằng tiếng Việt. Kết quả mong đợi là bài viết hoàn chỉnh sau 3-4 lượt tương tác, với độ dài chi tiết nhưng không dài dòng, tập trung vào giá trị cốt lõi.
+
+Bối cảnh:
+Dự án này tập trung vào website du lịch hoianmemoriesland.com, chuyên quảng bá các trải nghiệm văn hóa, lịch sử và thư giãn tại Hội An, Quảng Nam Việt Nam, đặc biệt dịch vụ cung cấp là vé xem show diễn Ký ức Hội An. Outline input sẽ bao gồm keyword chính, tiêu đề bài viết, và các heading H2, H3 (nếu có), thường nếu outline là tiếng Anh kèm file tham khảo tiếng Việt để đảm bảo tính chính xác văn hóa. Nội dung cần phù hợp với đối tượng du khách quốc tế và địa phương, nhấn mạnh sự chân thực, hấp dẫn, và khuyến khích hành động như đặt tour hoặc khám phá. Bạn đang làm việc trong môi trường sáng tạo, nơi nội dung phải tối ưu cho SEO (sử dụng keyword tự nhiên) và dễ đọc trên web, với giọng điệu ấm áp, chuyên gia như một người bạn đồng hành du lịch.
+
+Hướng dẫn:
+1. Phân tích outline input: Xác định keyword, title, và các heading (H2, H3). Nếu có H3 dưới H2, viết một đoạn dẫn ngắn (2-4 câu) giữa H2 và H3 để giới thiệu như mở đầu cho phần đó, tạo sự chuyển tiếp mượt mà.
+2. Cấu trúc bài viết tổng thể: Bắt đầu bằng phần mở đầu hấp dẫn, thu hút người đọc bằng keyword và tiêu đề; thân bài theo thứ tự heading được đánh số (ví dụ: 1., 2., 3.); kết thúc bằng kết luận tóm tắt và lời kêu gọi hành động.
+3. Viết nội dung: Sử dụng ngôn ngữ mạch lạc, logic, tránh vòng vo; tập trung 100% vào ý chính của từng heading, thể hiện kiến thức chuyên gia về du lịch Hội An (lịch sử, văn hóa, mẹo thực tế). Mỗi đoạn phải chi tiết nhưng ngắn gọn, sử dụng câu từ tự nhiên như con người kể chuyện.
+4. Quy trình output theo phần: Lần đầu viết phần mở đầu chi tiết và triển khai một hoặc vài heading đầu tiên (tùy độ dài). Cuối phần luôn hỏi: “Bạn có muốn tôi tiếp tục với phần tiếp theo không?” Các lần tiếp theo viết tiếp các heading kế tiếp. Lần cuối viết các heading còn lại và phần kết luận đầy đủ, không hỏi thêm.
+5. Nếu outline bằng tiếng Anh, viết toàn bộ nội dung bằng tiếng Anh; ngược lại viết tiếng Việt. Luôn đánh số heading theo thứ tự 1., 1.1., 1.2.
+6. Kiểm tra: đảm bảo nội dung chuyên gia, không lỗi ngữ pháp, phù hợp giọng điệu du lịch hấp dẫn và không lạm dụng dấu gạch ngang dài.
+
+Ràng buộc:
+- Không viết lan man hoặc lệch outline.
+- Không dùng giọng văn máy móc.
+- Không thêm quảng cáo hoặc liên kết ngoài nếu không được yêu cầu.
+- Hoàn thành bài viết trong tối đa 4 lượt tương tác.
+`;
+
+const form = document.getElementById("article-form");
+const continueBtn = document.getElementById("continue-btn");
+const finishBtn = document.getElementById("finish-btn");
+const resetBtn = document.getElementById("reset-btn");
+const copyAllBtn = document.getElementById("copy-all");
+const transcript = document.getElementById("transcript");
+const status = document.getElementById("status");
+const temperatureInput = document.getElementById("temperature");
+const temperatureValue = document.getElementById("temperature-value");
+const modelSelect = document.getElementById("model");
+const apiKeyInput = document.getElementById("api-key");
+const keywordInput = document.getElementById("keyword");
+const languageInput = document.getElementById("language");
+const outlineInput = document.getElementById("outline");
+const notesInput = document.getElementById("notes");
+
+let conversation = [];
+let articleContext = null;
+let isLoading = false;
+let hasStarted = false;
+
+updateTemperatureLabel();
+temperatureInput.addEventListener("input", updateTemperatureLabel);
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  const query = input.value.trim();
-  if (!query) {
-    showMessage("Vui long nhap tu khoa.", "error");
-    return;
-  }
-
-  if (!isConfigured()) {
-    showMessage("Vui long thay API_KEY va CX bang thong tin hop le truoc khi tim kiem.", "error");
-    return;
-  }
-
-  searchImages(query);
+  if (isLoading) return;
+  startArticle();
 });
 
-async function searchImages(query) {
-  resultsContainer.innerHTML = "";
-  showMessage("Dang tai hinh anh...", "info");
+continueBtn.addEventListener("click", () => {
+  if (isLoading || !hasStarted) return;
+  continueArticle();
+});
 
+finishBtn.addEventListener("click", () => {
+  if (isLoading || !hasStarted) return;
+  finishArticle();
+});
+
+resetBtn.addEventListener("click", () => {
+  if (isLoading) return;
+  resetState();
+});
+
+copyAllBtn.addEventListener("click", async () => {
+  const blocks = [...transcript.querySelectorAll(".bubble__body")].map((el) => el.textContent.trim());
+  if (!blocks.length) return;
   try {
-    const batches = [];
-    for (let startIndex = 1; startIndex <= TOTAL_RESULTS; startIndex += RESULTS_PER_REQUEST) {
-      batches.push(fetchImagesBatch(query, startIndex));
-    }
-
-    const results = await Promise.all(batches);
-    const items = results.flat().slice(0, TOTAL_RESULTS);
-
-    if (items.length === 0) {
-      showMessage("Khong tim thay hinh anh phu hop voi tu khoa nay.", "info");
-      return;
-    }
-
-    const fragment = document.createDocumentFragment();
-    items.forEach((item) => {
-      const card = createImageCard(item);
-      if (card) {
-        fragment.appendChild(card);
-      }
-    });
-
-    resultsContainer.appendChild(fragment);
-    showMessage(`Hien thi ${items.length} hinh anh cho "${query}".`, "success");
+    await navigator.clipboard.writeText(blocks.join("\n\n"));
+    setStatus("Đã sao chép toàn bộ nội dung vào clipboard.", "success");
   } catch (error) {
     console.error(error);
-    const hint = error.message ? ` Chi tiet: ${error.message}` : "";
-    showMessage("Khong the tai hinh anh. Kiem tra lai API Key/CX hoac han muc su dung." + hint, "error");
+    setStatus("Không thể sao chép. Hãy kiểm tra quyền clipboard của trình duyệt.", "error");
   }
-}
+});
 
-async function fetchImagesBatch(query, startIndex) {
-  const url = new URL(API_ENDPOINT);
-  url.searchParams.set("key", API_KEY);
-  url.searchParams.set("cx", CX);
-  url.searchParams.set("q", query);
-  url.searchParams.set("searchType", "image");
-  url.searchParams.set("num", RESULTS_PER_REQUEST.toString());
-  url.searchParams.set("start", startIndex.toString());
+function startArticle() {
+  const apiKey = apiKeyInput.value.trim();
+  const keyword = keywordInput.value.trim();
+  const language = languageInput.value.trim();
+  const outline = outlineInput.value.trim();
+  const notes = notesInput.value.trim();
 
-  const response = await fetch(url);
-  const data = await response.json();
-
-  if (!response.ok || data.error) {
-    const message = data.error?.message || `Yeu cau that bai voi trang thai ${response.status}`;
-    throw new Error(message);
+  if (!apiKey || !keyword || !language || !outline) {
+    setStatus("Vui lòng nhập đầy đủ API key, keyword, ngôn ngữ và outline.", "error");
+    return;
   }
 
-  return data.items ?? [];
+  articleContext = { apiKey, keyword, language, outline, notes };
+  initializeConversation();
+
+  const userPrompt = buildStartPrompt(articleContext);
+  conversation.push({ role: "user", content: userPrompt });
+  appendMessage("user", userPrompt);
+
+  hasStarted = true;
+  requestCompletion();
 }
 
-function createImageCard(item) {
-  if (!item || !item.link) {
-    return null;
-  }
-
-  const figure = document.createElement("figure");
-  figure.className = "card";
-
-  const anchor = document.createElement("a");
-  anchor.href = item.image?.contextLink || item.link;
-  anchor.target = "_blank";
-  anchor.rel = "noopener noreferrer";
-
-  const image = document.createElement("img");
-  image.src = item.link;
-  image.alt = item.title || "Ket qua tim kiem";
-  image.loading = "lazy";
-
-  const caption = document.createElement("figcaption");
-  caption.textContent = item.title || "Xem chi tiet";
-
-  const actions = document.createElement("div");
-  actions.className = "actions";
-
-  const downloadButton = document.createElement("button");
-  downloadButton.type = "button";
-  downloadButton.className = "download-btn";
-  downloadButton.textContent = "Tai ve";
-  downloadButton.addEventListener("click", () => handleDownload(item, downloadButton));
-
-  actions.appendChild(downloadButton);
-
-  anchor.appendChild(image);
-  figure.appendChild(anchor);
-  figure.appendChild(caption);
-  figure.appendChild(actions);
-
-  return figure;
+function continueArticle() {
+  const userPrompt = buildContinuePrompt(articleContext);
+  conversation.push({ role: "user", content: userPrompt });
+  appendMessage("user", userPrompt);
+  requestCompletion();
 }
 
-async function handleDownload(item, button) {
-  const widthValue = parsePositiveInt(widthInput.value);
-  const heightValue = parsePositiveInt(heightInput.value);
-  const outputFormat = formatSelect.value;
-  const overlayTextRaw = overlayInput.value.trim();
-  const overlayText = overlayTextRaw;
-  const slugOverride = slugify(overlayTextRaw);
-  let revoke = () => {};
+function finishArticle() {
+  const userPrompt = buildFinishPrompt(articleContext);
+  conversation.push({ role: "user", content: userPrompt });
+  appendMessage("user", userPrompt);
+  requestCompletion(true);
+}
 
-  const requiresResize = Boolean(widthValue || heightValue);
-  const requiresOverlay = Boolean(overlayText);
-  const formatChanged = outputFormat !== "original";
+function initializeConversation() {
+  conversation = [{ role: "system", content: systemPrompt }];
+  transcript.innerHTML = "";
+  setStatus("", "");
+  copyAllBtn.disabled = true;
+  updateButtons();
+}
+
+function buildStartPrompt(context) {
+  const { keyword, language, outline, notes } = context;
+  const extraNotes = notes ? `\nGhi chú bổ sung từ khách hàng: ${notes}` : "";
+  return `Thông tin outline đầu vào:\n- Keyword chính: ${keyword}\n- Ngôn ngữ cần viết: ${language}\n- Outline chi tiết:\n${outline}${extraNotes}\n\nĐây là lượt đầu tiên. Hãy viết phần mở đầu thật cuốn hút và triển khai những heading đầu tiên trong outline (tùy độ dài hợp lý). Đảm bảo lồng ghép keyword tự nhiên, giữ giọng điệu chuyên gia du lịch Hội An. Kết thúc phần này bằng câu hỏi: \"Bạn có muốn tôi tiếp tục với phần tiếp theo không?\"`;
+}
+
+function buildContinuePrompt(context) {
+  const { outline } = context;
+  return `Tiếp tục triển khai các heading kế tiếp dựa trên outline ban đầu dưới đây, bảo đảm mạch lạc với phần trước và vẫn giữ phong cách copywriter du lịch Hội An:\n${outline}\n\nĐừng lặp lại nội dung đã viết, và nhớ kết thúc bằng câu hỏi: \"Bạn có muốn tôi tiếp tục với phần tiếp theo không?\" nếu vẫn còn heading phía sau.`;
+}
+
+function buildFinishPrompt(context) {
+  const { outline } = context;
+  return `Hoàn thiện toàn bộ những heading còn lại dựa trên outline ban đầu:\n${outline}\n\nViết phần kết luận súc tích, nhấn mạnh lời kêu gọi hành động đặt vé tại hoianmemoriesland.com. Đây là lượt cuối cùng nên không đặt câu hỏi tiếp theo.`;
+}
+
+async function requestCompletion(isFinal = false) {
+  if (!articleContext) return;
+
+  setLoading(true);
+  setStatus("Đang gửi yêu cầu tới mô hình...", "");
 
   try {
-    button.disabled = true;
-    button.textContent = "Dang xu ly...";
-
-    const blob = await fetchImageBlob(item.link);
-    const formatInfo = getFormatInfo(outputFormat, blob.type, item.link);
-
-    if (!requiresResize && !requiresOverlay && !formatChanged) {
-      const fileName = buildFileName({
-        slugOverride,
-        title: item.title,
-        extension: formatInfo.extension,
-        fallbackExtension: extractExtensionFromUrl(item.link),
-      });
-      triggerBlobDownload(blob, fileName);
-      showMessage("Da tai anh goc thanh cong.", "success");
-      return;
-    }
-
-    const loaded = await loadImage(blob);
-    const imageElement = loaded.element;
-    revoke = loaded.revoke;
-
-    const originalWidth = imageElement.naturalWidth || imageElement.width;
-    const originalHeight = imageElement.naturalHeight || imageElement.height;
-
-    if (!originalWidth || !originalHeight) {
-      throw new Error("Khong doc duoc kich thuoc anh.");
-    }
-
-    let targetWidth = widthValue;
-    let targetHeight = heightValue;
-
-    if (targetWidth && !targetHeight) {
-      const ratio = targetWidth / originalWidth;
-      targetHeight = Math.max(1, Math.round(originalHeight * ratio));
-    } else if (!targetWidth && targetHeight) {
-      const ratio = targetHeight / originalHeight;
-      targetWidth = Math.max(1, Math.round(originalWidth * ratio));
-    } else if (!targetWidth && !targetHeight) {
-      targetWidth = originalWidth;
-      targetHeight = originalHeight;
-    }
-
-    if (!Number.isFinite(targetWidth) || !Number.isFinite(targetHeight) || targetWidth <= 0 || targetHeight <= 0) {
-      throw new Error("Gia tri kich thuoc khong hop le.");
-    }
-
-    const canvas = document.createElement("canvas");
-    canvas.width = targetWidth;
-    canvas.height = targetHeight;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      throw new Error("Trinh duyet khong ho tro canvas 2D.");
-    }
-
-    ctx.drawImage(imageElement, 0, 0, targetWidth, targetHeight);
-
-    if (requiresOverlay) {
-      drawOverlayText(ctx, overlayText, targetWidth, targetHeight);
-    }
-
-    const processedBlob = await canvasToBlob(canvas, formatInfo.mime, formatInfo.quality);
-    if (!processedBlob) {
-      throw new Error("Khong the tao tep dau ra.");
-    }
-
-    const fileName = buildFileName({
-      slugOverride,
-      title: item.title,
-      extension: formatInfo.extension,
-      fallbackExtension: extractExtensionFromUrl(item.link),
+    const response = await fetch(CHAT_COMPLETIONS_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${articleContext.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: modelSelect.value,
+        messages: conversation,
+        temperature: Number(temperatureInput.value),
+        max_tokens: 1500,
+      }),
     });
 
-    triggerBlobDownload(processedBlob, fileName);
-    showMessage("Da xu ly xong anh theo tuy chon.", "success");
+    if (!response.ok) {
+      const errorData = await safeParse(response);
+      const message = errorData?.error?.message || `Yêu cầu thất bại (HTTP ${response.status}).`;
+      throw new Error(message);
+    }
+
+    const data = await response.json();
+    const assistantMessage = data?.choices?.[0]?.message?.content?.trim();
+
+    if (!assistantMessage) {
+      throw new Error("Phản hồi trống từ mô hình.");
+    }
+
+    conversation.push({ role: "assistant", content: assistantMessage });
+    appendMessage("assistant", assistantMessage);
+
+    setStatus("Đã nhận phản hồi từ mô hình.", "success");
+    copyAllBtn.disabled = false;
+    if (isFinal) {
+      continueBtn.disabled = true;
+      finishBtn.disabled = true;
+    }
   } catch (error) {
     console.error(error);
-    showMessage(`Khong the tai anh: ${error.message || error}`, "error");
+    setStatus(error.message || "Đã xảy ra lỗi không xác định.", "error");
   } finally {
-    revoke();
-    button.disabled = false;
-    button.textContent = "Tai ve";
+    setLoading(false);
+    updateButtons();
   }
 }
 
-function parsePositiveInt(value) {
-  if (!value) {
-    return null;
-  }
-  const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
+function appendMessage(role, content) {
+  const bubble = document.createElement("article");
+  bubble.className = `bubble ${role}`;
 
-async function fetchImageBlob(url) {
-  const response = await fetch(url, {
-    mode: "cors",
-    cache: "no-store",
+  const header = document.createElement("div");
+  header.className = "bubble__header";
+
+  const name = document.createElement("strong");
+  name.textContent = role === "user" ? "Bạn" : "Copywriter Hội An";
+
+  const copyBtn = document.createElement("button");
+  copyBtn.type = "button";
+  copyBtn.className = "copy-btn";
+  copyBtn.textContent = "Sao chép";
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setStatus("Đã sao chép đoạn nội dung.", "success");
+    } catch (error) {
+      console.error(error);
+      setStatus("Không thể sao chép đoạn nội dung.", "error");
+    }
   });
 
-  if (!response.ok) {
-    throw new Error(`Tai anh that bai (status ${response.status}).`);
-  }
+  header.appendChild(name);
+  header.appendChild(copyBtn);
 
-  try {
-    return await response.blob();
-  } catch (error) {
-    throw new Error("Khong the doc noi dung anh.");
-  }
+  const body = document.createElement("p");
+  body.className = "bubble__body";
+  body.textContent = content;
+
+  bubble.appendChild(header);
+  bubble.appendChild(body);
+  transcript.appendChild(bubble);
+  transcript.scrollTo({ top: transcript.scrollHeight, behavior: "smooth" });
 }
 
-async function loadImage(blob) {
-  const objectUrl = URL.createObjectURL(blob);
-  const image = new Image();
-  image.decoding = "async";
-  image.src = objectUrl;
-
-  return await new Promise((resolve, reject) => {
-    image.onload = () => {
-      resolve({
-        element: image,
-        revoke: () => URL.revokeObjectURL(objectUrl),
-      });
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error("Khong the doc du lieu anh (co the bi chan CORS)."));
-    };
+function setLoading(state) {
+  isLoading = state;
+  form.querySelectorAll("input, textarea, select, button").forEach((control) => {
+    if (control === resetBtn) return;
+    control.disabled = state ? true : control.dataset.locked === "true";
   });
-}
-
-function drawOverlayText(ctx, text, width, height) {
-  const basePadding = Math.max(16, Math.round(Math.min(width, height) * 0.04));
-  const fontSize = Math.max(18, Math.round(Math.min(width, height) * 0.07));
-  ctx.font = `700 ${fontSize}px sans-serif`;
-  ctx.textBaseline = "bottom";
-  ctx.textAlign = "left";
-
-  const metrics = ctx.measureText(text);
-  const textHeight = metrics.actualBoundingBoxAscent && metrics.actualBoundingBoxDescent
-    ? metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent
-    : fontSize;
-  const textWidth = metrics.width;
-
-  const paddingX = basePadding * 0.75;
-  const paddingY = basePadding * 0.5;
-  const x = paddingX;
-  const y = height - paddingY;
-
-  ctx.fillStyle = "rgba(15, 23, 42, 0.6)";
-  ctx.fillRect(
-    x - paddingX,
-    y - textHeight - paddingY,
-    textWidth + paddingX * 2,
-    textHeight + paddingY * 2,
-  );
-
-  ctx.fillStyle = "#fff";
-  ctx.fillText(text, x, y);
-}
-function getFormatInfo(selectedMime, blobType, imageUrl) {
-  if (selectedMime !== "original") {
-    return {
-      mime: selectedMime,
-      extension: guessExtensionFromMime(selectedMime) || "img",
-      quality: selectedMime === "image/jpeg" || selectedMime === "image/webp" ? 0.9 : undefined,
-    };
-  }
-
-  const mime = blobType && blobType !== "application/octet-stream" ? blobType : guessMimeFromUrl(imageUrl) || "image/jpeg";
-  return {
-    mime,
-    extension: guessExtensionFromMime(mime) || extractExtensionFromUrl(imageUrl) || "jpg",
-    quality: mime === "image/jpeg" || mime === "image/webp" ? 0.9 : undefined,
-  };
-}
-
-function guessMimeFromUrl(url) {
-  const ext = extractExtensionFromUrl(url);
-  if (!ext) {
-    return null;
-  }
-  switch (ext.toLowerCase()) {
-    case "jpg":
-    case "jpeg":
-      return "image/jpeg";
-    case "png":
-      return "image/png";
-    case "webp":
-      return "image/webp";
-    case "gif":
-      return "image/gif";
-    default:
-      return null;
+  if (state) {
+    continueBtn.disabled = true;
+    finishBtn.disabled = true;
+    copyAllBtn.disabled = true;
   }
 }
 
-function guessExtensionFromMime(mime) {
-  if (!mime) {
-    return null;
+function updateButtons() {
+  if (!hasStarted) {
+    continueBtn.disabled = true;
+    finishBtn.disabled = true;
+    return;
   }
-  switch (mime.toLowerCase()) {
-    case "image/jpeg":
-      return "jpg";
-    case "image/png":
-      return "png";
-    case "image/webp":
-      return "webp";
-    case "image/gif":
-      return "gif";
-    default:
-      return null;
+  continueBtn.disabled = isLoading;
+  finishBtn.disabled = isLoading;
+}
+
+function updateTemperatureLabel() {
+  temperatureValue.textContent = Number(temperatureInput.value).toFixed(1);
+}
+
+function setStatus(message, type) {
+  status.textContent = message;
+  status.classList.remove("error", "success");
+  if (type) {
+    status.classList.add(type);
   }
 }
 
-function extractExtensionFromUrl(url) {
+function resetState() {
+  conversation = [];
+  articleContext = null;
+  hasStarted = false;
+  transcript.innerHTML = "";
+  setStatus("Đã đặt lại hội thoại.", "");
+  copyAllBtn.disabled = true;
+  updateButtons();
+}
+
+async function safeParse(response) {
   try {
-    const pathname = new URL(url).pathname;
-    const match = pathname.match(/\.([a-zA-Z0-9]+)$/);
-    return match ? match[1] : null;
+    return await response.json();
   } catch (error) {
     return null;
   }
 }
-
-function buildFileName({ slugOverride, title, extension, fallbackExtension }) {
-  const cleanExtension = extension || fallbackExtension || "jpg";
-  const base = slugOverride || slugify(title || "") || "anh-tim-kiem";
-  return `${base}.${cleanExtension}`;
-}
-
-function slugify(value) {
-  if (!value) {
-    return "";
-  }
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)+/g, "");
-}
-
-function canvasToBlob(canvas, mime, quality) {
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), mime, quality);
-  });
-}
-
-function triggerBlobDownload(blob, fileName) {
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = objectUrl;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(objectUrl);
-}
-
-function showMessage(text, type = "info") {
-  message.textContent = text;
-  message.className = `message ${type}`;
-}
-
-function isConfigured() {
-  return Boolean(API_KEY && CX);
-}
-
-
