@@ -1,411 +1,492 @@
-const API_KEY = "AIzaSyAfpFS8EKkYvuxliYGTG5IZlw1a87cMJBY"; // Thay bang API key cua ban
-const CX = "62215cd6e0b4041f4"; // Thay bang Search Engine ID (cx)
+const DEFAULT_SERPAPI_KEY = ""; // Nhap API key neu muon dat mac dinh
+const API_ENDPOINT = "https://serpapi.com/search.json";
+const RESULTS_PER_PAGE = 10;
+const MAX_PAGES = 10; // 10 trang dau tien => 100 ket qua
 
-const API_ENDPOINT = "https://www.googleapis.com/customsearch/v1";
-const RESULTS_PER_REQUEST = 10;
-const TOTAL_RESULTS = 50;
+const form = document.getElementById("rank-form");
+const addRowButton = document.getElementById("add-row");
+const rowsContainer = document.getElementById("input-rows");
+const resultsSection = document.getElementById("results-section");
+const resultsBody = document.getElementById("results-body");
+const resultsActions = document.getElementById("results-actions");
+const copyResultsButton = document.getElementById("copy-results");
+const downloadCsvButton = document.getElementById("download-csv");
+const statusElement = document.getElementById("status");
+const apiKeyInput = document.getElementById("api-key");
+const aggregatedResults = [];
 
-const form = document.getElementById("search-form");
-const input = document.getElementById("search-input");
-const widthInput = document.getElementById("width-input");
-const heightInput = document.getElementById("height-input");
-const formatSelect = document.getElementById("format-select");
-const overlayInput = document.getElementById("overlay-input");
-const resultsContainer = document.getElementById("results");
-const message = document.getElementById("message");
-
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const query = input.value.trim();
-  if (!query) {
-    showMessage("Vui long nhap tu khoa.", "error");
-    return;
-  }
-
-  if (!isConfigured()) {
-    showMessage("Vui long thay API_KEY va CX bang thong tin hop le truoc khi tim kiem.", "error");
-    return;
-  }
-
-  searchImages(query);
+addRowButton.addEventListener("click", () => {
+  addRow();
+  focusLastRow();
 });
 
-async function searchImages(query) {
-  resultsContainer.innerHTML = "";
-  showMessage("Dang tai hinh anh...", "info");
+rowsContainer.addEventListener("paste", handleBulkPaste);
+
+copyResultsButton?.addEventListener("click", copyResultsToClipboard);
+downloadCsvButton?.addEventListener("click", downloadResultsAsCsv);
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const apiKey = (apiKeyInput.value || DEFAULT_SERPAPI_KEY).trim();
+  if (!apiKey) {
+    showMessage("Vui long nhap API key cua SerpApi truoc khi kiem tra.", "error");
+    return;
+  }
+
+  const entries = collectEntries();
+  if (entries.length === 0) {
+    showMessage("Vui long nhap it nhat mot dong keyword + domain hop le.", "error");
+    return;
+  }
+
+  showMessage("Dang xu ly...", "info");
+  resetResults();
+  resultsSection.hidden = false;
+  setFormDisabled(true);
 
   try {
-    const batches = [];
-    for (let startIndex = 1; startIndex <= TOTAL_RESULTS; startIndex += RESULTS_PER_REQUEST) {
-      batches.push(fetchImagesBatch(query, startIndex));
+    for (const entry of entries) {
+      updateStatus(`Dang kiem tra "${entry.keyword}"...`);
+      const result = await checkRanking(entry.keyword, entry.domain, apiKey);
+      appendResultRow({ ...entry, ...result });
     }
+    showMessage("Hoan tat viec kiem tra thu hang.", "success");
+  } catch (error) {
+    console.error(error);
+    const reason = error instanceof Error ? error.message : "Loi khong xac dinh";
+    showMessage(`Khong the hoan thanh yeu cau: ${reason}`, "error");
+  } finally {
+    setFormDisabled(false);
+    updateStatus("");
+  }
+});
 
-    const results = await Promise.all(batches);
-    const items = results.flat().slice(0, TOTAL_RESULTS);
+function collectEntries() {
+  const rows = Array.from(rowsContainer.querySelectorAll("tr"));
+  return rows
+    .map((row) => {
+      const keywordInput = row.querySelector(".keyword-input");
+      const domainInput = row.querySelector(".domain-input");
+      const keyword = keywordInput?.value.trim() ?? "";
+      const domain = domainInput?.value.trim() ?? "";
+      return keyword && domain ? { keyword, domain } : null;
+    })
+    .filter(Boolean);
+}
 
-    if (items.length === 0) {
-      showMessage("Khong tim thay hinh anh phu hop voi tu khoa nay.", "info");
-      return;
-    }
+async function checkRanking(keyword, domain, apiKey) {
+  const normalizedDomain = normalizeDomain(domain);
+  let bestRank = Number.POSITIVE_INFINITY;
+  let bestUrl = "";
 
-    const fragment = document.createDocumentFragment();
-    items.forEach((item) => {
-      const card = createImageCard(item);
-      if (card) {
-        fragment.appendChild(card);
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const start = page * RESULTS_PER_PAGE;
+    const data = await fetchSerpResults(keyword, apiKey, start);
+    const organicResults = Array.isArray(data.organic_results) ? data.organic_results : [];
+
+    organicResults.forEach((item, index) => {
+      const link = item.link || item.cached_page_link;
+      if (!link) {
+        return;
+      }
+      const resultDomain = extractDomain(link);
+      if (!isDomainMatch(resultDomain, normalizedDomain)) {
+        return;
+      }
+
+      const position = Number.isFinite(item.position)
+        ? Number(item.position)
+        : start + index + 1;
+
+      if (position < bestRank) {
+        bestRank = position;
+        bestUrl = link;
       }
     });
 
-    resultsContainer.appendChild(fragment);
-    showMessage(`Hien thi ${items.length} hinh anh cho "${query}".`, "success");
-  } catch (error) {
-    console.error(error);
-    const hint = error.message ? ` Chi tiet: ${error.message}` : "";
-    showMessage("Khong the tai hinh anh. Kiem tra lai API Key/CX hoac han muc su dung." + hint, "error");
+    if (bestRank === 1) {
+      break;
+    }
+
+    const hasNextPage = Boolean(data.serpapi_pagination?.next);
+    if (!hasNextPage && organicResults.length < RESULTS_PER_PAGE) {
+      break;
+    }
   }
+
+  if (!Number.isFinite(bestRank)) {
+    return { rank: 100, url: "" };
+  }
+
+  return { rank: Math.min(bestRank, 100), url: bestUrl };
 }
 
-async function fetchImagesBatch(query, startIndex) {
+async function fetchSerpResults(keyword, apiKey, start) {
   const url = new URL(API_ENDPOINT);
-  url.searchParams.set("key", API_KEY);
-  url.searchParams.set("cx", CX);
-  url.searchParams.set("q", query);
-  url.searchParams.set("searchType", "image");
-  url.searchParams.set("num", RESULTS_PER_REQUEST.toString());
-  url.searchParams.set("start", startIndex.toString());
+  url.searchParams.set("engine", "google");
+  url.searchParams.set("q", keyword);
+  url.searchParams.set("start", String(start));
+  url.searchParams.set("num", String(RESULTS_PER_PAGE));
+  url.searchParams.set("api_key", apiKey);
+  url.searchParams.set("no_cache", "true");
 
   const response = await fetch(url);
   const data = await response.json();
 
-  if (!response.ok || data.error) {
-    const message = data.error?.message || `Yeu cau that bai voi trang thai ${response.status}`;
+  if (!response.ok) {
+    const message = data.error || `Yeu cau that bai (HTTP ${response.status})`;
     throw new Error(message);
   }
 
-  return data.items ?? [];
-}
-
-function createImageCard(item) {
-  if (!item || !item.link) {
-    return null;
+  if (data.error) {
+    throw new Error(data.error);
   }
 
-  const figure = document.createElement("figure");
-  figure.className = "card";
-
-  const anchor = document.createElement("a");
-  anchor.href = item.image?.contextLink || item.link;
-  anchor.target = "_blank";
-  anchor.rel = "noopener noreferrer";
-
-  const image = document.createElement("img");
-  image.src = item.link;
-  image.alt = item.title || "Ket qua tim kiem";
-  image.loading = "lazy";
-
-  const caption = document.createElement("figcaption");
-  caption.textContent = item.title || "Xem chi tiet";
-
-  const actions = document.createElement("div");
-  actions.className = "actions";
-
-  const downloadButton = document.createElement("button");
-  downloadButton.type = "button";
-  downloadButton.className = "download-btn";
-  downloadButton.textContent = "Tai ve";
-  downloadButton.addEventListener("click", () => handleDownload(item, downloadButton));
-
-  actions.appendChild(downloadButton);
-
-  anchor.appendChild(image);
-  figure.appendChild(anchor);
-  figure.appendChild(caption);
-  figure.appendChild(actions);
-
-  return figure;
+  return data;
 }
 
-async function handleDownload(item, button) {
-  const widthValue = parsePositiveInt(widthInput.value);
-  const heightValue = parsePositiveInt(heightInput.value);
-  const outputFormat = formatSelect.value;
-  const overlayTextRaw = overlayInput.value.trim();
-  const overlayText = overlayTextRaw;
-  const slugOverride = slugify(overlayTextRaw);
-  let revoke = () => {};
+function addRow(keyword = "", domain = "") {
+  const row = document.createElement("tr");
+  row.className = "input-row";
 
-  const requiresResize = Boolean(widthValue || heightValue);
-  const requiresOverlay = Boolean(overlayText);
-  const formatChanged = outputFormat !== "original";
+  const indexCell = document.createElement("td");
+  indexCell.className = "index-cell";
+  row.appendChild(indexCell);
 
-  try {
-    button.disabled = true;
-    button.textContent = "Dang xu ly...";
+  const keywordCell = document.createElement("td");
+  const keywordInput = document.createElement("input");
+  keywordInput.type = "text";
+  keywordInput.placeholder = "VD: mua xe may";
+  keywordInput.className = "keyword-input";
+  keywordInput.value = keyword;
+  keywordCell.appendChild(keywordInput);
+  row.appendChild(keywordCell);
 
-    const blob = await fetchImageBlob(item.link);
-    const formatInfo = getFormatInfo(outputFormat, blob.type, item.link);
+  const domainCell = document.createElement("td");
+  const domainInput = document.createElement("input");
+  domainInput.type = "text";
+  domainInput.placeholder = "VD: example.com";
+  domainInput.className = "domain-input";
+  domainInput.value = domain;
+  domainCell.appendChild(domainInput);
+  row.appendChild(domainCell);
 
-    if (!requiresResize && !requiresOverlay && !formatChanged) {
-      const fileName = buildFileName({
-        slugOverride,
-        title: item.title,
-        extension: formatInfo.extension,
-        fallbackExtension: extractExtensionFromUrl(item.link),
-      });
-      triggerBlobDownload(blob, fileName);
-      showMessage("Da tai anh goc thanh cong.", "success");
+  const actionsCell = document.createElement("td");
+  actionsCell.className = "actions-col";
+  const removeButton = document.createElement("button");
+  removeButton.type = "button";
+  removeButton.className = "remove-row";
+  removeButton.textContent = "Xoa";
+  removeButton.addEventListener("click", () => {
+    if (rowsContainer.children.length === 1) {
+      keywordInput.value = "";
+      domainInput.value = "";
+      keywordInput.focus();
       return;
     }
-
-    const loaded = await loadImage(blob);
-    const imageElement = loaded.element;
-    revoke = loaded.revoke;
-
-    const originalWidth = imageElement.naturalWidth || imageElement.width;
-    const originalHeight = imageElement.naturalHeight || imageElement.height;
-
-    if (!originalWidth || !originalHeight) {
-      throw new Error("Khong doc duoc kich thuoc anh.");
-    }
-
-    let targetWidth = widthValue;
-    let targetHeight = heightValue;
-
-    if (targetWidth && !targetHeight) {
-      const ratio = targetWidth / originalWidth;
-      targetHeight = Math.max(1, Math.round(originalHeight * ratio));
-    } else if (!targetWidth && targetHeight) {
-      const ratio = targetHeight / originalHeight;
-      targetWidth = Math.max(1, Math.round(originalWidth * ratio));
-    } else if (!targetWidth && !targetHeight) {
-      targetWidth = originalWidth;
-      targetHeight = originalHeight;
-    }
-
-    if (!Number.isFinite(targetWidth) || !Number.isFinite(targetHeight) || targetWidth <= 0 || targetHeight <= 0) {
-      throw new Error("Gia tri kich thuoc khong hop le.");
-    }
-
-    const canvas = document.createElement("canvas");
-    canvas.width = targetWidth;
-    canvas.height = targetHeight;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      throw new Error("Trinh duyet khong ho tro canvas 2D.");
-    }
-
-    ctx.drawImage(imageElement, 0, 0, targetWidth, targetHeight);
-
-    if (requiresOverlay) {
-      drawOverlayText(ctx, overlayText, targetWidth, targetHeight);
-    }
-
-    const processedBlob = await canvasToBlob(canvas, formatInfo.mime, formatInfo.quality);
-    if (!processedBlob) {
-      throw new Error("Khong the tao tep dau ra.");
-    }
-
-    const fileName = buildFileName({
-      slugOverride,
-      title: item.title,
-      extension: formatInfo.extension,
-      fallbackExtension: extractExtensionFromUrl(item.link),
-    });
-
-    triggerBlobDownload(processedBlob, fileName);
-    showMessage("Da xu ly xong anh theo tuy chon.", "success");
-  } catch (error) {
-    console.error(error);
-    showMessage(`Khong the tai anh: ${error.message || error}`, "error");
-  } finally {
-    revoke();
-    button.disabled = false;
-    button.textContent = "Tai ve";
-  }
-}
-
-function parsePositiveInt(value) {
-  if (!value) {
-    return null;
-  }
-  const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
-async function fetchImageBlob(url) {
-  const response = await fetch(url, {
-    mode: "cors",
-    cache: "no-store",
+    row.remove();
+    updateRowNumbers();
   });
+  actionsCell.appendChild(removeButton);
+  row.appendChild(actionsCell);
 
-  if (!response.ok) {
-    throw new Error(`Tai anh that bai (status ${response.status}).`);
-  }
+  rowsContainer.appendChild(row);
+  updateRowNumbers();
+}
 
-  try {
-    return await response.blob();
-  } catch (error) {
-    throw new Error("Khong the doc noi dung anh.");
+function ensureRowCount(count) {
+  while (rowsContainer.children.length < count) {
+    addRow();
   }
 }
 
-async function loadImage(blob) {
-  const objectUrl = URL.createObjectURL(blob);
-  const image = new Image();
-  image.decoding = "async";
-  image.src = objectUrl;
-
-  return await new Promise((resolve, reject) => {
-    image.onload = () => {
-      resolve({
-        element: image,
-        revoke: () => URL.revokeObjectURL(objectUrl),
-      });
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error("Khong the doc du lieu anh (co the bi chan CORS)."));
-    };
+function updateRowNumbers() {
+  const rows = Array.from(rowsContainer.querySelectorAll("tr"));
+  rows.forEach((row, index) => {
+    const cell = row.querySelector(".index-cell");
+    if (cell) {
+      cell.textContent = String(index + 1);
+    }
   });
 }
 
-function drawOverlayText(ctx, text, width, height) {
-  const basePadding = Math.max(16, Math.round(Math.min(width, height) * 0.04));
-  const fontSize = Math.max(18, Math.round(Math.min(width, height) * 0.07));
-  ctx.font = `700 ${fontSize}px sans-serif`;
-  ctx.textBaseline = "bottom";
-  ctx.textAlign = "left";
-
-  const metrics = ctx.measureText(text);
-  const textHeight = metrics.actualBoundingBoxAscent && metrics.actualBoundingBoxDescent
-    ? metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent
-    : fontSize;
-  const textWidth = metrics.width;
-
-  const paddingX = basePadding * 0.75;
-  const paddingY = basePadding * 0.5;
-  const x = paddingX;
-  const y = height - paddingY;
-
-  ctx.fillStyle = "rgba(15, 23, 42, 0.6)";
-  ctx.fillRect(
-    x - paddingX,
-    y - textHeight - paddingY,
-    textWidth + paddingX * 2,
-    textHeight + paddingY * 2,
-  );
-
-  ctx.fillStyle = "#fff";
-  ctx.fillText(text, x, y);
-}
-function getFormatInfo(selectedMime, blobType, imageUrl) {
-  if (selectedMime !== "original") {
-    return {
-      mime: selectedMime,
-      extension: guessExtensionFromMime(selectedMime) || "img",
-      quality: selectedMime === "image/jpeg" || selectedMime === "image/webp" ? 0.9 : undefined,
-    };
-  }
-
-  const mime = blobType && blobType !== "application/octet-stream" ? blobType : guessMimeFromUrl(imageUrl) || "image/jpeg";
-  return {
-    mime,
-    extension: guessExtensionFromMime(mime) || extractExtensionFromUrl(imageUrl) || "jpg",
-    quality: mime === "image/jpeg" || mime === "image/webp" ? 0.9 : undefined,
-  };
+function focusLastRow() {
+  const lastRow = rowsContainer.querySelector("tr:last-child .keyword-input");
+  lastRow?.focus();
 }
 
-function guessMimeFromUrl(url) {
-  const ext = extractExtensionFromUrl(url);
-  if (!ext) {
-    return null;
+function appendResultRow({ keyword, domain, rank, url }) {
+  const row = document.createElement("tr");
+
+  aggregatedResults.push({ keyword, domain, rank, url });
+
+  const keywordCell = document.createElement("td");
+  keywordCell.textContent = keyword;
+  row.appendChild(keywordCell);
+
+  const domainCell = document.createElement("td");
+  domainCell.textContent = domain;
+  row.appendChild(domainCell);
+
+  const rankCell = document.createElement("td");
+  rankCell.textContent = String(rank);
+  row.appendChild(rankCell);
+
+  const urlCell = document.createElement("td");
+  if (url) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = url;
+    urlCell.appendChild(link);
+  } else {
+    urlCell.textContent = "Khong tim thay trong top 100";
   }
-  switch (ext.toLowerCase()) {
-    case "jpg":
-    case "jpeg":
-      return "image/jpeg";
-    case "png":
-      return "image/png";
-    case "webp":
-      return "image/webp";
-    case "gif":
-      return "image/gif";
-    default:
-      return null;
-  }
+  row.appendChild(urlCell);
+
+  resultsBody.appendChild(row);
+  updateResultsActionsVisibility();
 }
 
-function guessExtensionFromMime(mime) {
-  if (!mime) {
-    return null;
-  }
-  switch (mime.toLowerCase()) {
-    case "image/jpeg":
-      return "jpg";
-    case "image/png":
-      return "png";
-    case "image/webp":
-      return "webp";
-    case "image/gif":
-      return "gif";
-    default:
-      return null;
-  }
+function setFormDisabled(disabled) {
+  form.querySelectorAll("input, button").forEach((element) => {
+    element.disabled = disabled;
+  });
 }
 
-function extractExtensionFromUrl(url) {
-  try {
-    const pathname = new URL(url).pathname;
-    const match = pathname.match(/\.([a-zA-Z0-9]+)$/);
-    return match ? match[1] : null;
-  } catch (error) {
-    return null;
+function showMessage(text, level = "info") {
+  statusElement.dataset.base = text;
+  statusElement.dataset.detail = "";
+  statusElement.textContent = text;
+  statusElement.className = `message ${level}`.trim();
+}
+
+function updateStatus(text) {
+  const base = statusElement.dataset.base || "";
+  statusElement.dataset.detail = text || "";
+  const composed = composeStatus(base, statusElement.dataset.detail);
+  statusElement.textContent = composed;
+}
+
+function composeStatus(base, detail) {
+  const trimmedBase = base.trim();
+  const trimmedDetail = detail.trim();
+  if (trimmedBase && trimmedDetail) {
+    return `${trimmedBase} ${trimmedDetail}`;
   }
+  if (trimmedDetail) {
+    return trimmedDetail;
+  }
+  return trimmedBase;
 }
 
-function buildFileName({ slugOverride, title, extension, fallbackExtension }) {
-  const cleanExtension = extension || fallbackExtension || "jpg";
-  const base = slugOverride || slugify(title || "") || "anh-tim-kiem";
-  return `${base}.${cleanExtension}`;
-}
-
-function slugify(value) {
+function normalizeDomain(value) {
   if (!value) {
     return "";
   }
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)+/g, "");
+  let domain = value.trim().toLowerCase();
+  if (!domain) {
+    return "";
+  }
+  if (domain.startsWith("http://") || domain.startsWith("https://")) {
+    try {
+      domain = new URL(domain).hostname;
+    } catch (error) {
+      // giu nguyen neu URL khong hop le
+    }
+  }
+  domain = domain.replace(/^www\./, "");
+  return domain;
 }
 
-function canvasToBlob(canvas, mime, quality) {
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), mime, quality);
+function extractDomain(url) {
+  try {
+    const hostname = new URL(url).hostname.toLowerCase();
+    return hostname.replace(/^www\./, "");
+  } catch (error) {
+    return "";
+  }
+}
+
+function isDomainMatch(resultDomain, targetDomain) {
+  if (!resultDomain || !targetDomain) {
+    return false;
+  }
+  return (
+    resultDomain === targetDomain ||
+    resultDomain.endsWith(`.${targetDomain}`)
+  );
+}
+
+if (DEFAULT_SERPAPI_KEY) {
+  apiKeyInput.value = DEFAULT_SERPAPI_KEY;
+}
+
+// Khoi tao voi 1 dong mac dinh
+addRow();
+
+function handleBulkPaste(event) {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement)) {
+    return;
+  }
+
+  const isKeywordInput = target.classList.contains("keyword-input");
+  const isDomainInput = target.classList.contains("domain-input");
+
+  if (!isKeywordInput && !isDomainInput) {
+    return;
+  }
+
+  const clipboardData = event.clipboardData?.getData("text");
+  if (!clipboardData) {
+    return;
+  }
+
+  const normalizedText = clipboardData.replace(/\r\n?/g, "\n");
+  if (!normalizedText.includes("\n")) {
+    return;
+  }
+
+  event.preventDefault();
+
+  const lines = normalizedText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  if (lines.length === 0) {
+    return;
+  }
+
+  const allRows = Array.from(rowsContainer.querySelectorAll("tr"));
+  const currentRow = target.closest("tr");
+  const startIndex = Math.max(allRows.indexOf(currentRow), 0);
+
+  ensureRowCount(startIndex + lines.length);
+
+  lines.forEach((line, offset) => {
+    const row = rowsContainer.querySelectorAll("tr")[startIndex + offset];
+    if (!row) {
+      return;
+    }
+
+    const keywordInput = row.querySelector(".keyword-input");
+    const domainInput = row.querySelector(".domain-input");
+    const { keyword, domain } = parseBulkLine(line, isDomainInput);
+
+    if (keywordInput && keyword) {
+      keywordInput.value = keyword;
+    }
+
+    if (domainInput && domain) {
+      domainInput.value = domain;
+    }
   });
+
+  updateRowNumbers();
 }
 
-function triggerBlobDownload(blob, fileName) {
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = objectUrl;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(objectUrl);
+function parseBulkLine(line, preferDomain = false) {
+  const trimmed = line.trim();
+  if (!trimmed) {
+    return { keyword: "", domain: "" };
+  }
+
+  if (trimmed.includes("\t")) {
+    const [keyword = "", domain = ""] = trimmed.split("\t").map((part) => part.trim());
+    return { keyword, domain };
+  }
+
+  const separators = [",", ";", "|"];
+  for (const separator of separators) {
+    const index = trimmed.indexOf(separator);
+    if (index !== -1) {
+      const keyword = trimmed.slice(0, index).trim();
+      const domain = trimmed.slice(index + 1).trim();
+      return { keyword, domain };
+    }
+  }
+
+  if (preferDomain) {
+    return { keyword: "", domain: trimmed };
+  }
+
+  return { keyword: trimmed, domain: "" };
 }
 
-function showMessage(text, type = "info") {
-  message.textContent = text;
-  message.className = `message ${type}`;
+function resetResults() {
+  resultsBody.innerHTML = "";
+  aggregatedResults.length = 0;
+  updateResultsActionsVisibility();
 }
 
-function isConfigured() {
-  return Boolean(API_KEY && CX);
+function updateResultsActionsVisibility() {
+  if (resultsActions) {
+    resultsActions.hidden = aggregatedResults.length === 0;
+  }
 }
 
+async function copyResultsToClipboard() {
+  if (!aggregatedResults.length) {
+    return;
+  }
 
+  if (!navigator.clipboard) {
+    showMessage("Trinh duyet khong ho tro sao chep tu dong.", "error");
+    return;
+  }
+
+  const header = ["Keyword", "Domain", "Thu hang", "URL"];
+  const rows = aggregatedResults.map((item) => [item.keyword, item.domain, item.rank, item.url]);
+  const tsv = [header, ...rows]
+    .map((columns) => columns.map((column) => String(column ?? "")).join("\t"))
+    .join("\n");
+
+  try {
+    await navigator.clipboard.writeText(tsv);
+    showMessage("Da sao chep bang ket qua vao bo nho tam.", "success");
+  } catch (error) {
+    console.error(error);
+    showMessage("Khong the sao chep bang ket qua.", "error");
+  }
+}
+
+function downloadResultsAsCsv() {
+  if (!aggregatedResults.length) {
+    return;
+  }
+
+  const header = ["Keyword", "Domain", "Thu hang", "URL"];
+  const rows = aggregatedResults.map((item) => [item.keyword, item.domain, item.rank, item.url]);
+  const csvContent = [header, ...rows]
+    .map((columns) => columns.map(escapeCsvValue).join(","))
+    .join("\r\n");
+
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const blobUrl = URL.createObjectURL(blob);
+
+  const tempLink = document.createElement("a");
+  tempLink.href = blobUrl;
+  tempLink.download = `serp-rank-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
+  tempLink.style.display = "none";
+  document.body.appendChild(tempLink);
+  tempLink.click();
+  document.body.removeChild(tempLink);
+
+  URL.revokeObjectURL(blobUrl);
+}
+
+function escapeCsvValue(value) {
+  if (value === null || value === undefined) {
+    return "";
+  }
+
+  const stringValue = String(value);
+  if (/[",\n]/.test(stringValue)) {
+    return `"${stringValue.replace(/"/g, '""')}"`;
+  }
+  return stringValue;
+}

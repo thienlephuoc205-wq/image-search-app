@@ -1,53 +1,82 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Trinh tim kiem hinh anh</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SerpApi Rank Checker</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <main class="app">
-    <h1>Trinh tim kiem hinh anh</h1>
-    <form id="search-form" autocomplete="off">
-      <div class="search-bar">
-        <input
-          type="text"
-          id="search-input"
-          name="query"
-          placeholder="Nhap tu khoa hinh anh..."
-          required
-        />
-        <button type="submit">Tim kiem</button>
+    <header class="app__header">
+      <h1>SerpApi Rank Checker</h1>
+      <p class="subtitle">
+        Cong cu kiem tra thu hang ten mien tren Google bang SerpApi. Dien tu khoa va domain,
+        cong cu se kiem tra thu hang tren 100 ket qua dau tien (10 trang).
+      </p>
+    </header>
+
+    <form id="rank-form" class="card" autocomplete="off">
+      <fieldset class="field-group">
+        <label class="field">
+          <span>SerpApi API Key</span>
+          <input type="password" id="api-key" placeholder="Nhap API key cua ban" />
+        </label>
+        <p class="hint">
+          Co the cai san API key mac dinh trong ma nguon. Neu bo trong truong nay thi ung dung su dung gia tri mac dinh.
+        </p>
+      </fieldset>
+
+      <div class="table-wrapper">
+        <table class="input-table" aria-describedby="input-table-caption">
+          <caption id="input-table-caption">
+            Dien tu khoa va domain muon kiem tra. Co the them nhieu dong.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Keyword</th>
+              <th scope="col">Domain</th>
+              <th scope="col" class="actions-col">Thao tac</th>
+            </tr>
+          </thead>
+          <tbody id="input-rows"></tbody>
+        </table>
       </div>
-      <div class="options-grid">
-        <label class="field">
-          <span>Chieu rong (px)</span>
-          <input type="number" id="width-input" min="1" placeholder="giu nguyen">
-        </label>
-        <label class="field">
-          <span>Chieu cao (px)</span>
-          <input type="number" id="height-input" min="1" placeholder="giu nguyen">
-        </label>
-        <label class="field">
-          <span>Dinh dang tai xuong</span>
-          <select id="format-select">
-            <option value="original">Giu nguyen (goc)</option>
-            <option value="image/jpeg">JPEG</option>
-            <option value="image/png">PNG</option>
-            <option value="image/webp">WebP</option>
-          </select>
-        </label>
-        <label class="field field-wide">
-          <span>Text chen len anh (dong thoi dung de dat ten file)</span>
-          <input type="text" id="overlay-input" placeholder="Nhap noi dung text...">
-        </label>
+      <p class="hint hint--table">
+        Co the dan mot danh sach dai (keyword + TAB + domain hoac moi dong mot gia tri) vao mot o de tu dong tao cac dong moi.
+      </p>
+
+      <div class="form-actions">
+        <button type="button" id="add-row" class="secondary">+ Them dong</button>
+        <button type="submit">Kiem tra thu hang</button>
       </div>
-      <p class="hint">Bo trong cac truong se giu nguyen kich thuoc va dinh dang goc. Neu nhap text hoac resize, anh se duoc render lai theo tuy chon.</p>
     </form>
-    <p id="message" class="message"></p>
-    <section id="results" class="grid" aria-live="polite"></section>
+
+    <p id="status" class="message" role="status" aria-live="polite"></p>
+
+    <section id="results-section" class="card" hidden>
+      <h2>Ket qua</h2>
+      <div class="results-actions" id="results-actions" hidden>
+        <button type="button" id="copy-results" class="secondary">Sao chep bang</button>
+        <button type="button" id="download-csv" class="secondary">Tai file CSV</button>
+      </div>
+      <div class="table-wrapper">
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th scope="col">Keyword</th>
+              <th scope="col">Domain</th>
+              <th scope="col">Thu hang (1-100)</th>
+              <th scope="col">URL tim thay</th>
+            </tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
+
   <script src="script.js" defer></script>
 </body>
 </html>
