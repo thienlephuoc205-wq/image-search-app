@@ -90,6 +90,11 @@ input[type="password"]:focus {
   color: #7b8794;
 }
 
+.hint--table {
+  margin-top: 0.75rem;
+  text-align: left;
+}
+
 .table-wrapper {
   overflow-x: auto;
 }
@@ -225,6 +230,13 @@ button:disabled {
   word-break: break-all;
 }
 
+.results-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  margin-bottom: 0.75rem;
+}
+
 .results-table a {
   color: #2d6cdf;
   text-decoration: none;
@@ -251,5 +263,10 @@ button:disabled {
 
   .form-actions {
     justify-content: center;
+  }
+
+  .results-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

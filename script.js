@@ -8,13 +8,22 @@ const addRowButton = document.getElementById("add-row");
 const rowsContainer = document.getElementById("input-rows");
 const resultsSection = document.getElementById("results-section");
 const resultsBody = document.getElementById("results-body");
+const resultsActions = document.getElementById("results-actions");
+const copyResultsButton = document.getElementById("copy-results");
+const downloadCsvButton = document.getElementById("download-csv");
 const statusElement = document.getElementById("status");
 const apiKeyInput = document.getElementById("api-key");
+const aggregatedResults = [];
 
 addRowButton.addEventListener("click", () => {
   addRow();
   focusLastRow();
 });
+
+rowsContainer.addEventListener("paste", handleBulkPaste);
+
+copyResultsButton?.addEventListener("click", copyResultsToClipboard);
+downloadCsvButton?.addEventListener("click", downloadResultsAsCsv);
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -32,7 +41,7 @@ form.addEventListener("submit", async (event) => {
   }
 
   showMessage("Dang xu ly...", "info");
-  resultsBody.innerHTML = "";
+  resetResults();
   resultsSection.hidden = false;
   setFormDisabled(true);
 
@@ -186,6 +195,12 @@ function addRow(keyword = "", domain = "") {
   updateRowNumbers();
 }
 
+function ensureRowCount(count) {
+  while (rowsContainer.children.length < count) {
+    addRow();
+  }
+}
+
 function updateRowNumbers() {
   const rows = Array.from(rowsContainer.querySelectorAll("tr"));
   rows.forEach((row, index) => {
@@ -203,6 +218,8 @@ function focusLastRow() {
 
 function appendResultRow({ keyword, domain, rank, url }) {
   const row = document.createElement("tr");
+
+  aggregatedResults.push({ keyword, domain, rank, url });
 
   const keywordCell = document.createElement("td");
   keywordCell.textContent = keyword;
@@ -230,6 +247,7 @@ function appendResultRow({ keyword, domain, rank, url }) {
   row.appendChild(urlCell);
 
   resultsBody.appendChild(row);
+  updateResultsActionsVisibility();
 }
 
 function setFormDisabled(disabled) {
@@ -308,3 +326,167 @@ if (DEFAULT_SERPAPI_KEY) {
 
 // Khoi tao voi 1 dong mac dinh
 addRow();
+
+function handleBulkPaste(event) {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement)) {
+    return;
+  }
+
+  const isKeywordInput = target.classList.contains("keyword-input");
+  const isDomainInput = target.classList.contains("domain-input");
+
+  if (!isKeywordInput && !isDomainInput) {
+    return;
+  }
+
+  const clipboardData = event.clipboardData?.getData("text");
+  if (!clipboardData) {
+    return;
+  }
+
+  const normalizedText = clipboardData.replace(/\r\n?/g, "\n");
+  if (!normalizedText.includes("\n")) {
+    return;
+  }
+
+  event.preventDefault();
+
+  const lines = normalizedText
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  if (lines.length === 0) {
+    return;
+  }
+
+  const allRows = Array.from(rowsContainer.querySelectorAll("tr"));
+  const currentRow = target.closest("tr");
+  const startIndex = Math.max(allRows.indexOf(currentRow), 0);
+
+  ensureRowCount(startIndex + lines.length);
+
+  lines.forEach((line, offset) => {
+    const row = rowsContainer.querySelectorAll("tr")[startIndex + offset];
+    if (!row) {
+      return;
+    }
+
+    const keywordInput = row.querySelector(".keyword-input");
+    const domainInput = row.querySelector(".domain-input");
+    const { keyword, domain } = parseBulkLine(line, isDomainInput);
+
+    if (keywordInput && keyword) {
+      keywordInput.value = keyword;
+    }
+
+    if (domainInput && domain) {
+      domainInput.value = domain;
+    }
+  });
+
+  updateRowNumbers();
+}
+
+function parseBulkLine(line, preferDomain = false) {
+  const trimmed = line.trim();
+  if (!trimmed) {
+    return { keyword: "", domain: "" };
+  }
+
+  if (trimmed.includes("\t")) {
+    const [keyword = "", domain = ""] = trimmed.split("\t").map((part) => part.trim());
+    return { keyword, domain };
+  }
+
+  const separators = [",", ";", "|"];
+  for (const separator of separators) {
+    const index = trimmed.indexOf(separator);
+    if (index !== -1) {
+      const keyword = trimmed.slice(0, index).trim();
+      const domain = trimmed.slice(index + 1).trim();
+      return { keyword, domain };
+    }
+  }
+
+  if (preferDomain) {
+    return { keyword: "", domain: trimmed };
+  }
+
+  return { keyword: trimmed, domain: "" };
+}
+
+function resetResults() {
+  resultsBody.innerHTML = "";
+  aggregatedResults.length = 0;
+  updateResultsActionsVisibility();
+}
+
+function updateResultsActionsVisibility() {
+  if (resultsActions) {
+    resultsActions.hidden = aggregatedResults.length === 0;
+  }
+}
+
+async function copyResultsToClipboard() {
+  if (!aggregatedResults.length) {
+    return;
+  }
+
+  if (!navigator.clipboard) {
+    showMessage("Trinh duyet khong ho tro sao chep tu dong.", "error");
+    return;
+  }
+
+  const header = ["Keyword", "Domain", "Thu hang", "URL"];
+  const rows = aggregatedResults.map((item) => [item.keyword, item.domain, item.rank, item.url]);
+  const tsv = [header, ...rows]
+    .map((columns) => columns.map((column) => String(column ?? "")).join("\t"))
+    .join("\n");
+
+  try {
+    await navigator.clipboard.writeText(tsv);
+    showMessage("Da sao chep bang ket qua vao bo nho tam.", "success");
+  } catch (error) {
+    console.error(error);
+    showMessage("Khong the sao chep bang ket qua.", "error");
+  }
+}
+
+function downloadResultsAsCsv() {
+  if (!aggregatedResults.length) {
+    return;
+  }
+
+  const header = ["Keyword", "Domain", "Thu hang", "URL"];
+  const rows = aggregatedResults.map((item) => [item.keyword, item.domain, item.rank, item.url]);
+  const csvContent = [header, ...rows]
+    .map((columns) => columns.map(escapeCsvValue).join(","))
+    .join("\r\n");
+
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const blobUrl = URL.createObjectURL(blob);
+
+  const tempLink = document.createElement("a");
+  tempLink.href = blobUrl;
+  tempLink.download = `serp-rank-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
+  tempLink.style.display = "none";
+  document.body.appendChild(tempLink);
+  tempLink.click();
+  document.body.removeChild(tempLink);
+
+  URL.revokeObjectURL(blobUrl);
+}
+
+function escapeCsvValue(value) {
+  if (value === null || value === undefined) {
+    return "";
+  }
+
+  const stringValue = String(value);
+  if (/[",\n]/.test(stringValue)) {
+    return `"${stringValue.replace(/"/g, '""')}"`;
+  }
+  return stringValue;
+}

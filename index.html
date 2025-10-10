@@ -43,6 +43,9 @@
           <tbody id="input-rows"></tbody>
         </table>
       </div>
+      <p class="hint hint--table">
+        Co the dan mot danh sach dai (keyword + TAB + domain hoac moi dong mot gia tri) vao mot o de tu dong tao cac dong moi.
+      </p>
 
       <div class="form-actions">
         <button type="button" id="add-row" class="secondary">+ Them dong</button>
@@ -54,6 +57,10 @@
 
     <section id="results-section" class="card" hidden>
       <h2>Ket qua</h2>
+      <div class="results-actions" id="results-actions" hidden>
+        <button type="button" id="copy-results" class="secondary">Sao chep bang</button>
+        <button type="button" id="download-csv" class="secondary">Tai file CSV</button>
+      </div>
       <div class="table-wrapper">
         <table class="results-table">
           <thead>
