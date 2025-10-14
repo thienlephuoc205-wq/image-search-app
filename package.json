@@ -1,0 +1,9 @@
+{
+  "name": "image-search-app",
+  "version": "1.0.0",
+  "description": "Image search UI and Vietnamese to English translation CLI utilities.",
+  "license": "MIT",
+  "scripts": {
+    "translate": "node translator.js --help"
+  }
+}
